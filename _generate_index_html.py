@@ -30,6 +30,12 @@ STATIONS = [
     ("SLNT", "Salento, Quindío"),
 ]
 
+HISTORICAL_STATIONS = [
+    ("ARMEC_1999", "Armenia — sismo del Quindío, 25 de enero de 1999"),
+    ("ARMEC_20261103", "Armenia — sismo de Chaparral, 3 de noviembre de 2026"),
+    ("CHAPC_20261103", "Chaparral — sismo del 3 de noviembre de 2026"),
+]
+
 ATYPICAL_STATIONS = {"CBOCA"}
 
 HEADERS = [
@@ -204,12 +210,12 @@ def plot_spectrum(code: str, atypical: bool) -> Path | None:
     return out
 
 
-def generate_figures() -> dict[str, dict[str, Path]]:
+def generate_figures() -> dict[str, dict[str, str]]:
     """Genera PNG de señal y espectro por estación. Devuelve rutas relativas al repo."""
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     results: dict[str, dict[str, Path]] = {}
     print(f"Generando figuras en {FIG_DIR.relative_to(ROOT)} …")
-    for code, _place in STATIONS:
+    for code, _place in STATIONS + HISTORICAL_STATIONS:
         atypical = code in ATYPICAL_STATIONS
         sig = plot_signal(code, atypical)
         sp = plot_spectrum(code, atypical)
@@ -264,6 +270,50 @@ def spectrum_section() -> str:
       </article>"""
         )
     return "\n".join(blocks)
+
+
+def chaparral_spectrum_section() -> str:
+    event = "SGC2026vqkoca"
+    stations = [
+        ("CHAPC", "Chaparral, Tolima"),
+        ("ARMEC", "Armenia, Quindío"),
+    ]
+    blocks = []
+    for code, place in stations:
+        anc = f"SGC-Data/{event}_{code}_10.anc"
+        psa = f"Espectros/{event}_{code}_10_PSA5.png"
+        drs = f"Espectros/{event}_{code}_10_DRS5.png"
+        blocks.append(
+            f"""
+      <article class="station-card" id="chaparral-espectro-{code}">
+        <h3>{esc(code)} — {esc(place)}</h3>
+        <p class="meta">
+          Acelerograma:
+          <a href="{anc}">{event}_{code}_10.anc</a>
+          · Espectros oficiales SGC (ζ = 5 %)
+        </p>
+        <div class="spectra-grid">
+          <figure>
+            <img src="{psa}" alt="PSA 5% estación {code} — sismo de Chaparral" loading="lazy" />
+            <figcaption>Pseudoaceleración espectral (PSA) — 5 % amortiguamiento</figcaption>
+          </figure>
+          <figure>
+            <img src="{drs}" alt="DRS 5% estación {code} — sismo de Chaparral" loading="lazy" />
+            <figcaption>Espectro de desplazamiento (DRS) — 5 % amortiguamiento</figcaption>
+          </figure>
+        </div>
+      </article>"""
+        )
+    return f"""
+    <section id="chaparral-sgc">
+      <h2>6.1. Sismo de Chaparral — espectros oficiales de CHAPC y ARMEC</h2>
+      <p>
+        Evento <strong>SGC2026vqkoca</strong>, M 5.6, registrado el 3 de noviembre de 2026.
+        Los siguientes gráficos fueron publicados por el SGC al 5 % de amortiguamiento y
+        corresponden a las estaciones <strong>CHAPC</strong> (Chaparral) y <strong>ARMEC</strong> (Armenia).
+      </p>
+      {"".join(blocks)}
+    </section>"""
 
 
 def analysis_limitations_table() -> str:
@@ -350,7 +400,7 @@ def analysis_limitations_table() -> str:
 """
 
 
-def analysis_section(figures: dict[str, dict[str, Path | str]]) -> str:
+def analysis_section(figures: dict[str, dict[str, str]]) -> str:
     blocks = []
     for code, place in STATIONS:
         atypical = code in ATYPICAL_STATIONS
@@ -417,6 +467,206 @@ def analysis_section(figures: dict[str, dict[str, Path | str]]) -> str:
         tras el post-proceso indicado. No sustituyen microzonificación ni estudio de sitio local.
       </p>
       {analysis_limitations_table()}
+      {"".join(blocks)}
+    </section>
+"""
+
+
+def historical_section(figures: dict[str, dict[str, str]]) -> str:
+    blocks = []
+    for code, place in HISTORICAL_STATIONS:
+        sig_csv = f"output/senales/{code}_aceleracion_ajustada.csv"
+        sp_csv = f"output/espectros/{code}_espectro_respuesta_elastico.csv"
+        station_figures = figures.get(code, {})
+        signal_image = station_figures.get("signal", f"output/figuras/{code}_senal_depurada.png")
+        spectrum_image = station_figures.get("spectrum", f"output/figuras/{code}_espectro_respuesta.png")
+        blocks.append(
+            f"""
+      <article class="station-card">
+        <h4>{esc(place)}</h4>
+        <p class="meta">
+          Señal depurada:
+          <a href="{sig_csv}">{code}_aceleracion_ajustada.csv</a>
+          · Espectro:
+          <a href="{sp_csv}">{code}_espectro_respuesta_elastico.csv</a>
+        </p>
+        <div class="spectra-grid">
+          <figure>
+            <img src="{signal_image}" alt="Acelerograma procesado de {esc(place)}" loading="lazy" />
+            <figcaption>Componentes EW, NS y vertical tras corrección de línea base y filtro 0.10–25 Hz. La figura muestra hasta 300 s; el CSV conserva el registro completo.</figcaption>
+          </figure>
+          <figure>
+            <img src="{spectrum_image}" alt="Espectro de respuesta calculado para {esc(place)}" loading="lazy" />
+            <figcaption>Espectro elástico con ζ = 5 %, Nigam–Jennings y T = 0–4 s.</figcaption>
+          </figure>
+        </div>
+      </article>"""
+        )
+
+    return f"""
+    <section id="otros-sismos">
+      <h2>8. Otros sismos de importancia en la región</h2>
+      <p>
+        Los registros históricos ayudan a poner en contexto la amenaza sísmica regional,
+        pero no representan por sí solos el movimiento esperado en un predio ni sustituyen
+        la evaluación geotécnica y estructural correspondiente.
+      </p>
+
+      <article class="station-card">
+        <h3>Sismo de Armenia — 25 de enero de 1999</h3>
+        <p>
+          El 25 de enero de 1999, un sismo de magnitud local ML 6.3, según la cabecera del
+          acelerograma de la RNAC, afectó al Eje Cafetero. El registro de la estación CARME
+          (distribuido en el archivo con la etiqueta ARMEC) se obtuvo a unos 13 km del epicentro.
+          El mapa de intensidades de USGS muestra la distribución regional del movimiento y
+          reporta M 6.1; esta estimación puede diferir de la ML 6.3 consignada en la cabecera
+          del acelerograma.
+        </p>
+        <figure>
+          <img src="docs/historicos/mapa_intensidad_1999_usgs.png"
+            alt="Mapa USGS ShakeMap de intensidad macrosísmica del sismo de Armenia del 25 de enero de 1999"
+            loading="lazy" />
+          <figcaption>
+            Mapa de intensidad macrosísmica — USGS ShakeMap, ID usp00091q3.
+            La magnitud que figura en este producto es M 6.1; el acelerograma RNAC consigna ML 6.3.
+          </figcaption>
+        </figure>
+        <p class="meta">
+          Fuentes:
+          <a href="SGC-Data/Historicos/1999-01-25/1999_01_19990125181918_ARMEC%20%2813%29.anc">acelerograma ARMEC (RNAC)</a>
+          · <a href="SGC-Data/Historicos/1999-01-25/ShakeMap-Intensyty.pdf">mapa de intensidades USGS</a>
+          · <a href="SGC-Data/Historicos/1999-01-25/2.Modelacion%20dinamica%20subsuelo%20Armenia-CAPITULO26.pdf">informe técnico INGEOMINAS</a>.
+        </p>
+        <h4>Espectros históricos publicados por INGEOMINAS</h4>
+        <p>
+          El informe presenta en la figura 6.5 (p. 12) los espectros del registro y de la señal
+          deconvolucionada a roca, y en la figura 6.13 (p. 23) los espectros del análisis escalado
+          al 35 %. El informe indica un amortiguamiento del 5 %. Se digitalizaron las curvas
+          visibles y se compilaron por componente en un mismo gráfico. La lectura es aproximada;
+          las imágenes originales permiten consultar las curvas y los rótulos del informe. Se
+          conserva la unidad tal como aparece en el documento fuente.
+        </p>
+        <figure>
+          <img src="docs/historicos/espectros_1999_ingeominas_compilados.png"
+            alt="Espectros EW y NS de Armenia, compilados de las figuras 6.5 y 6.13 del informe INGEOMINAS"
+            loading="lazy" />
+          <figcaption>
+            Compilación digitalizada de las figuras 6.5 y 6.13. Líneas continuas: figura 6.5;
+            líneas discontinuas: figura 6.13. Fuente y páginas originales:
+            <a href="docs/historicos/armenia_informe_pagina_12.png">p. 12</a> y
+            <a href="docs/historicos/armenia_informe_pagina_23.png">p. 23</a>.
+          </figcaption>
+        </figure>
+      </article>
+
+      <article class="station-card">
+        <h3>Secuencias sísmicas en Chocó y Chaparral</h3>
+        <p>
+          En su boletín del 5 de octubre de 2026, el SGC distinguió en Chocó réplicas del sismo
+          del 10 de agosto y un enjambre sísmico; describió ambas secuencias como decrecientes,
+          aunque todavía podían ocurrir sismos sentidos. El boletín también documentó en Chaparral
+          una secuencia superficial iniciada el 20 de septiembre: para el corte del 5 de octubre,
+          registraba al menos 1.277 eventos ML ≥ 2 y 24 eventos ML ≥ 4. La actividad diaria alcanzó
+          212 eventos el 22 de septiembre y luego disminuyó. Los eventos de mayor magnitud fueron
+          dos ML 4.5, el 23 y el 26 de septiembre. El SGC trata esta secuencia de Chaparral por
+          separado de las réplicas profundas de Chocó; no se infiere aquí una relación causal entre
+          ambas.
+        </p>
+        <figure>
+          <video controls preload="metadata" playsinline
+            aria-label="Visualización tridimensional de las poblaciones sísmicas posteriores al sismo de San José del Palmar">
+            <source src="docs/historicos/sismo_2026-08-10_visualizacion_3d_miguel_lizarazo.mp4" type="video/mp4" />
+            Este navegador no puede reproducir el video. <a href="docs/historicos/sismo_2026-08-10_visualizacion_3d_miguel_lizarazo.mp4">Descargar el archivo MP4</a>.
+          </video>
+          <figcaption>
+            La visualización representa la geometría de la placa de Nazca en subducción y distingue,
+            según la descripción del autor, sismos profundos dentro de la placa (en verde, 70–120 km),
+            con decaimiento temporal tipo Omori, y un enjambre más somero sobre la placa (en amarillo,
+            30–70 km) sin ese patrón. La leyenda del video también identifica eventos de 0–30 km en rojo.
+            Es una interpretación visual atribuida a su autor, no un análisis independiente de este sitio.
+            Fuente: Miguel Lizarazo, <a href="https://lnkd.in/p/ehRedqTd" target="_blank" rel="noopener noreferrer">publicación original en LinkedIn</a>.
+            <a href="docs/historicos/sismo_2026-08-10_fuente_miguel_lizarazo_linkedin.jpg">Ver captura de referencia</a>.
+          </figcaption>
+        </figure>
+        <p class="meta">
+          Fuente:
+          <a href="SGC-Data/Historicos/2026-11-03/Boletin_actividad_sismica_Choco_Tolima_2026-10-05.pdf">boletín de actividad sísmica destacada del SGC (5 de octubre de 2026)</a>.
+          Las cifras corresponden al corte del boletín, no al catálogo actualizado.
+        </p>
+        <div class="spectra-grid">
+          <figure>
+            <img src="docs/historicos/boletin_figura_01_choco.png"
+              alt="Distribución de réplicas y enjambre sísmico en Chocó tras el sismo del 10 de agosto de 2026"
+              loading="lazy" />
+            <figcaption>Distribución espacial de sismos y profundidades, figura 1 del boletín SGC.</figcaption>
+          </figure>
+          <figure>
+            <img src="docs/historicos/boletin_figuras_05_06_chaparral.png"
+              alt="Distribución espacial de la sismicidad y evolución temporal de la secuencia de Chaparral"
+              loading="lazy" />
+            <figcaption>Ubicación y evolución de la secuencia de Chaparral, figuras 5 y 6 del boletín SGC.</figcaption>
+          </figure>
+          <figure>
+            <img src="docs/historicos/boletin_figura_07_frecuencia_chaparral.png"
+              alt="Número diario de sismos de magnitud mayor a 2 registrados en Chaparral hasta el 5 de octubre de 2026"
+              loading="lazy" />
+            <figcaption>Frecuencia diaria de eventos, figura 7; corte del 5 de octubre de 2026.</figcaption>
+          </figure>
+          <figure>
+            <img src="docs/historicos/boletin_figura_08_magnitudes_chaparral.png"
+              alt="Magnitud de los sismos registrados en Chaparral en función del tiempo"
+              loading="lazy" />
+            <figcaption>Magnitud y tiempo de ocurrencia, figura 8 del boletín SGC.</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <article class="station-card">
+        <h3>Sismo de Chaparral — 3 de noviembre de 2026</h3>
+        <p>
+          El SGC localizó el evento SGC2026vqkoca, de magnitud 5.6, a las 04:13 hora local
+          (09:13 UTC), con epicentro cerca de Chaparral, Tolima (3.86° N, 75.63° O) y una
+          profundidad reportada de 19 km. El registro de la estación CHAPC está a
+          unos 17 km del epicentro. El informe de generalidades del SGC reúne datos de 66
+          estaciones. El producto de ShakeMap informa una PGA máxima de grilla de 358.07 cm/s²;
+          es una estimación espacial del mapa, no la PGA medida en CHAPC.
+        </p>
+        <p class="meta">
+          <a href="SGC-Data/SGC2026vqkoca_CHAPC_10.anc">Acelerograma CHAPC</a>
+          · <a href="SGC-Data/SGC2026vqkoca_ARMEC_10.anc">acelerograma ARMEC</a>
+          · <a href="SGC-Data/Historicos/2026-11-03/SGC2026vqkoca_Generalidades.pdf">generalidades del evento SGC</a>
+          · <a href="SGC-Data/Historicos/2026-11-03/SGC2026vqkoca_Origen.pdf">origen</a>
+          · <a href="SGC-Data/Historicos/2026-11-03/SGC2026vqkoca_Tensor_momento.pdf">tensor de momento</a>.
+        </p>
+        <div class="spectra-grid">
+          <figure>
+            <img src="docs/historicos/chaparral_intensidad_sgc.jpg"
+              alt="Mapa SGC de intensidad macrosísmica del sismo de Chaparral del 3 de noviembre de 2026"
+              loading="lazy" />
+            <figcaption>ShakeMap de intensidad macrosísmica — SGC, evento SGC2026vqkoca.</figcaption>
+          </figure>
+          <figure>
+            <img src="docs/historicos/chaparral_pga_sgc.jpg"
+              alt="Mapa SGC de aceleración pico del suelo del sismo de Chaparral"
+              loading="lazy" />
+            <figcaption>PGA de grilla — ShakeMap SGC. No equivale a una medición en cada estación.</figcaption>
+          </figure>
+          <figure>
+            <img src="docs/historicos/chaparral_tensor_momento_sgc.jpg"
+              alt="Solución del tensor de momento del sismo de Chaparral según el Servicio Geológico Colombiano"
+              loading="lazy" />
+            <figcaption>Solución del tensor de momento publicada por el SGC.</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <h3>Señales y espectros recalculados con el método del proyecto</h3>
+      <p class="muted">
+        Para la señal CARME (archivo ARMEC) de 1999 y las estaciones ARMEC/CHAPC del 3 de noviembre se aplicó la misma
+        corrección de línea base, banda de filtrado, amortiguamiento y método de integración
+        que al evento de 2026. Estos espectros son cálculos del proyecto, no productos oficiales
+        del SGC; las condiciones de instalación y la respuesta instrumental requieren revisión.
+      </p>
       {"".join(blocks)}
     </section>
 """
@@ -637,6 +887,14 @@ def main() -> None:
       border-radius: 6px;
       background: #fff;
     }}
+    figure video {{
+      width: 100%;
+      height: auto;
+      max-height: 70vh;
+      display: block;
+      border-radius: 6px;
+      background: #14283b;
+    }}
     figcaption {{
       font-size: 0.8rem;
       color: var(--muted);
@@ -806,9 +1064,11 @@ def main() -> None:
         <li><a href="#amplificacion">4. Factores de amplificación por sitio</a></li>
         <li><a href="#estaciones">5. Estaciones — localización y PGA</a></li>
         <li><a href="#espectros-sgc">6. Espectros de respuesta obtenidos por el SGC</a></li>
+        <li><a href="#chaparral-sgc">6.1. Sismo de Chaparral — CHAPC y ARMEC</a></li>
         <li><a href="#analisis-propio">7. Señales depuradas y espectros de este análisis</a></li>
-        <li><a href="#herramienta-espectros">8. Herramienta de espectros de diseño NSR-10</a></li>
-        <li><a href="#referencias">9. Referencias</a></li>
+        <li><a href="#otros-sismos">8. Otros sismos de importancia en la región</a></li>
+        <li><a href="#herramienta-espectros">9. Herramienta de espectros de diseño NSR-10</a></li>
+        <li><a href="#referencias">10. Referencias</a></li>
       </ol>
     </nav>
 
@@ -992,10 +1252,14 @@ def main() -> None:
       {spectrum_section()}
     </section>
 
+{chaparral_spectrum_section()}
+
 {analysis_section(figures)}
 
+{historical_section(figures)}
+
     <section id="herramienta-espectros">
-      <h2>8. Herramienta — espectros elásticos de diseño (NSR-10 A.2.6)</h2>
+      <h2>9. Herramienta — espectros elásticos de diseño (NSR-10 A.2.6)</h2>
       <p>
         Genera el <strong>espectro elástico de aceleraciones de diseño</strong> y el
         <strong>espectro elástico de desplazamientos (m) de diseño</strong> según el
@@ -1067,10 +1331,13 @@ def main() -> None:
     </section>
 
     <section id="referencias">
-      <h2>9. Referencias</h2>
+      <h2>10. Referencias</h2>
       <ol>
         <li>Servicio Geológico Colombiano (SGC). Red Nacional de Acelerógrafos (RNAC). Acelerogramas y espectros del evento <strong>SGC2026pqqmro</strong> (2026-08-10).</li>
         <li>SGC. ShakeMap — <code>info.json</code>, <code>grid.xml</code>, <code>stationlist.json</code>, <code>uncertainty.xml</code>.</li>
+        <li>Lizarazo, Miguel. Publicación de LinkedIn con visualización 3D de la secuencia sísmica posterior al sismo Mw 7.4 de San José del Palmar (10 de agosto de 2026).
+          <a href="https://lnkd.in/p/ehRedqTd" target="_blank" rel="noopener noreferrer">Publicación original</a> ·
+          <a href="docs/historicos/sismo_2026-08-10_fuente_miguel_lizarazo_linkedin.jpg">captura de referencia</a>.</li>
         <li>Nigam, N. C. &amp; Jennings, P. C. (1969). <em>Calculation of Response Spectra from Strong-Motion Earthquake Records.</em> BSSA, 59(2), 909–922.
           <a href="docs/Nigam%E2%80%93Jennings-Calculation%20of%20Response%20Spectra%20from%20Strong-motion%20Earthquake%20Records-1969.pdf" target="_blank" rel="noopener">PDF</a>.</li>
         <li>Butterworth, S. (1930). <em>On the Theory of Filter Amplifiers.</em> Wireless Engineer.</li>
@@ -1100,6 +1367,7 @@ def main() -> None:
 </body>
 </html>
 """
+    html_doc = "\n".join(line.rstrip() for line in html_doc.splitlines()) + "\n"
     OUT.write_text(html_doc, encoding="utf-8")
     print(f"Wrote {OUT} with {len(rows)} stations and {len(figures)} analysis cards")
 

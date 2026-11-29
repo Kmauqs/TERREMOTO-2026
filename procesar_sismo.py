@@ -19,6 +19,7 @@ Prioridad: si hay .ANC y MiniSEED para la misma estación, se usa el .ANC.
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import re
@@ -585,6 +586,80 @@ def write_spectrum_csv(
             )
 
 
+def process_additional_anc(path: Path, station_tag: str) -> None:
+    """Procesa un acelerograma ANC individual con los parámetros del pipeline."""
+    rec = parse_anc(path)
+    print(
+        f"Procesando {path.name} [{rec['station']}] como {station_tag}: "
+        f"dt={rec['dt']} s, n={rec['npts']}, damping={DAMPING:.0%}"
+    )
+
+    ew = baseline_and_filter(rec["ew"], rec["dt"])
+    ver = baseline_and_filter(rec["ver"], rec["dt"])
+    ns = baseline_and_filter(rec["ns"], rec["dt"])
+    periods = np.arange(0.0, T_MAX + 0.5 * DT_SPECTRUM, DT_SPECTRUM)
+
+    OUT_SENALES.mkdir(parents=True, exist_ok=True)
+    OUT_ESPECTROS.mkdir(parents=True, exist_ok=True)
+    OUT_META.joinpath("data", "historical_processing").mkdir(parents=True, exist_ok=True)
+
+    signal_path = OUT_SENALES / f"{station_tag}_aceleracion_ajustada.csv"
+    write_signal_csv(signal_path, np.arange(len(ew), dtype=np.float64) * rec["dt"], ew, ver, ns)
+
+    sa_ew, sv_ew, sd_ew = elastic_response_spectrum(ew, rec["dt"], periods, DAMPING)
+    sa_ns, sv_ns, sd_ns = elastic_response_spectrum(ns, rec["dt"], periods, DAMPING)
+    sa_ver, sv_ver, sd_ver = elastic_response_spectrum(ver, rec["dt"], periods, DAMPING)
+    sa_geo = geometric_mean_horizontal(sa_ew, sa_ns)
+    spectrum_path = OUT_ESPECTROS / f"{station_tag}_espectro_respuesta_elastico.csv"
+    write_spectrum_csv(
+        spectrum_path,
+        periods,
+        sa_ew,
+        sv_ew,
+        sd_ew,
+        sa_ns,
+        sv_ns,
+        sd_ns,
+        sa_ver,
+        sv_ver,
+        sd_ver,
+        sa_geo,
+    )
+
+    metadata = {
+        "station_tag": station_tag,
+        "station_code_in_source": rec["station"],
+        "source_file": path.name,
+        "source_format": rec["source_format"],
+        "latitude": rec["lat"] if np.isfinite(rec["lat"]) else None,
+        "longitude": rec["lon"] if np.isfinite(rec["lon"]) else None,
+        "epicentral_distance_km": rec["repi_km"],
+        "hypocentral_distance_km": rec["rhyp_km"],
+        "dt_s": rec["dt"],
+        "samples": len(ew),
+        "duration_s": (len(ew) - 1) * rec["dt"],
+        "raw_units": rec["units"],
+        "processing": {
+            "baseline": "demean + linear detrend + cosine taper 5%",
+            "filter": f"Butterworth bandpass 4 poles, {FREQ_LOW}-{FREQ_HIGH} Hz, zero-phase",
+            "response_spectrum": (
+                f"Nigam-Jennings, damping={DAMPING}, "
+                f"T=0-{T_MAX}s, dT={DT_SPECTRUM}s"
+            ),
+        },
+        "PGA_EW_g": float(np.max(np.abs(ew)) / G_CMS2),
+        "PGA_NS_g": float(np.max(np.abs(ns)) / G_CMS2),
+        "PGA_VER_g": float(np.max(np.abs(ver)) / G_CMS2),
+        "signal_csv": str(signal_path.relative_to(ROOT)),
+        "spectrum_csv": str(spectrum_path.relative_to(ROOT)),
+    }
+    metadata_path = OUT_META / "data" / "historical_processing" / f"{station_tag}.json"
+    metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"  Señal: {signal_path.relative_to(ROOT)}")
+    print(f"  Espectro: {spectrum_path.relative_to(ROOT)}")
+    print(f"  Metadatos: {metadata_path.relative_to(ROOT)}")
+
+
 def process_all() -> None:
     OUT_SENALES.mkdir(parents=True, exist_ok=True)
     OUT_ESPECTROS.mkdir(parents=True, exist_ok=True)
@@ -776,4 +851,16 @@ def process_all() -> None:
 
 
 if __name__ == "__main__":
-    process_all()
+    parser = argparse.ArgumentParser(description="Procesamiento de acelerogramas SGC y espectros.")
+    parser.add_argument("--anc", type=Path, help="Procesa un ANC adicional sin ejecutar el lote 2026.")
+    parser.add_argument("--station-tag", help="Prefijo único para las salidas del ANC individual.")
+    args = parser.parse_args()
+
+    if args.anc is not None or args.station_tag is not None:
+        if args.anc is None or not args.station_tag:
+            parser.error("--anc y --station-tag deben usarse juntos.")
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", args.station_tag):
+            parser.error("--station-tag solo admite letras, números, guion y guion bajo.")
+        process_additional_anc(args.anc, args.station_tag)
+    else:
+        process_all()

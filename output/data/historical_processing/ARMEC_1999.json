@@ -1,0 +1,24 @@
+{
+  "station_tag": "ARMEC_1999",
+  "station_code_in_source": "CARME",
+  "source_file": "1999_01_19990125181918_ARMEC (13).anc",
+  "source_format": "ANC",
+  "latitude": 4.55,
+  "longitude": -75.66,
+  "epicentral_distance_km": 13.023,
+  "hypocentral_distance_km": 13.023,
+  "dt_s": 0.005,
+  "samples": 14336,
+  "duration_s": 71.675,
+  "raw_units": "cm/s^2",
+  "processing": {
+    "baseline": "demean + linear detrend + cosine taper 5%",
+    "filter": "Butterworth bandpass 4 poles, 0.1-25.0 Hz, zero-phase",
+    "response_spectrum": "Nigam-Jennings, damping=0.05, T=0-4.0s, dT=0.01s"
+  },
+  "PGA_EW_g": 0.5402950348890633,
+  "PGA_NS_g": 0.6052104220025862,
+  "PGA_VER_g": 0.4619399382683995,
+  "signal_csv": "output\\senales\\ARMEC_1999_aceleracion_ajustada.csv",
+  "spectrum_csv": "output\\espectros\\ARMEC_1999_espectro_respuesta_elastico.csv"
+}

@@ -1,0 +1,24 @@
+{
+  "station_tag": "CHAPC_20261103",
+  "station_code_in_source": "CHAPC",
+  "source_file": "SGC2026vqkoca_CHAPC_10.anc",
+  "source_format": "ANC",
+  "latitude": 3.733175,
+  "longitude": -75.530316,
+  "epicentral_distance_km": 17.0,
+  "hypocentral_distance_km": 26.0,
+  "dt_s": 0.005,
+  "samples": 102000,
+  "duration_s": 509.995,
+  "raw_units": "cm/s^2",
+  "processing": {
+    "baseline": "demean + linear detrend + cosine taper 5%",
+    "filter": "Butterworth bandpass 4 poles, 0.1-25.0 Hz, zero-phase",
+    "response_spectrum": "Nigam-Jennings, damping=0.05, T=0-4.0s, dT=0.01s"
+  },
+  "PGA_EW_g": 0.3635849058471547,
+  "PGA_NS_g": 0.35679809093413123,
+  "PGA_VER_g": 0.2756451709161211,
+  "signal_csv": "output\\senales\\CHAPC_20261103_aceleracion_ajustada.csv",
+  "spectrum_csv": "output\\espectros\\CHAPC_20261103_espectro_respuesta_elastico.csv"
+}

@@ -2,6 +2,8 @@
 
 Repositorio de acelerogramas, espectros y productos derivados del sismo **SGC2026pqqmro**, obtenidos del [Servicio Geológico Colombiano (SGC)](https://www2.sgc.gov.co/) y post-procesados para análisis de demanda sísmica en ingeniería estructural.
 
+La especificación de modernización, alcance y criterios de calidad está disponible en [docs/especificacion_proyecto.md](docs/especificacion_proyecto.md).
+
 ---
 
 ## 1. Resumen del sismo
