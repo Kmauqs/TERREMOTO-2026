@@ -1,6 +1,6 @@
 /**
  * Capítulo 7 — Herramienta de espectros de diseño NSR-10 (A.2.6)
- * y comparación con espectros del sismo SGC2026pqqmro.
+ * y comparación con espectros de respuesta procesados.
  */
 (function () {
   "use strict";
@@ -13,6 +13,9 @@
     EW: "#e000a8",
     NS: "#1a5cff",
     VER: "#00a86b",
+    ARM_EW: "#8e24aa",
+    ARM_NS: "#fb8c00",
+    ARM_VER: "#546e7a",
     GEO: "#14283b",
   };
 
@@ -50,6 +53,7 @@
     micro: null,
     sgc: null,
     proc: null,
+    armenia1999: null,
     chartSa: null,
     chartSd: null,
     lastExport: null,
@@ -472,6 +476,40 @@
       });
     }
 
+    // Registro procesado del sismo de Armenia de 1999 (estación CARME).
+    if ($("ch7-show-armenia-1999").checked && state.armenia1999) {
+      const sp = state.armenia1999;
+      const comps = [
+        ["EW", sp.Sa_EW_g, sp.Sd_EW_m, COLORS.ARM_EW],
+        ["NS", sp.Sa_NS_g, sp.Sd_NS_m, COLORS.ARM_NS],
+        ["V", sp.Sa_VER_g, sp.Sd_VER_m, COLORS.ARM_VER],
+      ];
+      comps.forEach(([lab, sa, sd, col]) => {
+        datasetsSa.push({
+          label: `Armenia 1999 CARME ${lab}`,
+          data: sp.T_s.map((t, i) => ({ x: t, y: sa[i] })),
+          borderColor: col,
+          borderWidth: 1.8,
+          borderDash: [3, 3],
+          pointRadius: 0,
+          tension: 0,
+        });
+        datasetsSd.push({
+          label: `Armenia 1999 CARME Sd ${lab}`,
+          data: sp.T_s.map((t, i) => ({ x: t, y: sd[i] })),
+          borderColor: col,
+          borderWidth: 1.8,
+          borderDash: [3, 3],
+          pointRadius: 0,
+          tension: 0,
+        });
+        if (exportCols.T_s.length) {
+          exportCols[`Sa_ARMEC_1999_CARME_${lab}_g`] = alignTo(exportCols.T_s, sp.T_s, sa);
+          exportCols[`Sd_ARMEC_1999_CARME_${lab}_m`] = alignTo(exportCols.T_s, sp.T_s, sd);
+        }
+      });
+    }
+
     // SGC automáticos
     if ($("ch7-show-sgc").checked && state.sgc) {
       const stSel = $("ch7-sgc-station").value;
@@ -599,7 +637,7 @@
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "espectros_diseno_NSR10_SGC2026pqqmro.csv";
+    a.download = "espectros_diseno_NSR10_comparativos.csv";
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -610,18 +648,62 @@
     return res.json();
   }
 
+  async function loadArmenia1999Spectrum() {
+    const path = "output/espectros/ARMEC_1999_espectro_respuesta_elastico.csv";
+    const res = await fetch(path);
+    if (!res.ok) throw new Error("No se pudo cargar " + path);
+    const lines = (await res.text()).trim().split(/\r?\n/);
+    const headers = lines[0].split(",");
+    const required = ["T_s", "Sa_EW_g", "Sd_EW_cm", "Sa_NS_g", "Sd_NS_cm", "Sa_VER_g", "Sd_VER_cm"];
+    const indexes = Object.fromEntries(required.map((name) => [name, headers.indexOf(name)]));
+    const missing = required.filter((name) => indexes[name] < 0);
+    if (missing.length) {
+      throw new Error(`El CSV de Armenia no contiene las columnas requeridas: ${missing.join(", ")}`);
+    }
+
+    const spectrum = {
+      T_s: [],
+      Sa_EW_g: [],
+      Sd_EW_m: [],
+      Sa_NS_g: [],
+      Sd_NS_m: [],
+      Sa_VER_g: [],
+      Sd_VER_m: [],
+    };
+    lines.slice(1).forEach((line, rowIndex) => {
+      const values = line.split(",");
+      const number = (name) => Number(values[indexes[name]]);
+      const row = {
+        T_s: number("T_s"),
+        Sa_EW_g: number("Sa_EW_g"),
+        Sd_EW_m: number("Sd_EW_cm") / 100,
+        Sa_NS_g: number("Sa_NS_g"),
+        Sd_NS_m: number("Sd_NS_cm") / 100,
+        Sa_VER_g: number("Sa_VER_g"),
+        Sd_VER_m: number("Sd_VER_cm") / 100,
+      };
+      if (Object.values(row).some((value) => !Number.isFinite(value))) {
+        throw new Error(`Valor no numérico en la fila ${rowIndex + 2} del CSV de Armenia`);
+      }
+      Object.keys(spectrum).forEach((key) => spectrum[key].push(row[key]));
+    });
+    return spectrum;
+  }
+
   async function init() {
     try {
-      const [mun, micro, sgc, proc] = await Promise.all([
+      const [mun, micro, sgc, proc, armenia1999] = await Promise.all([
         loadJSON("output/data/municipios_nsr10.json"),
         loadJSON("output/data/microzonificacion.json"),
         loadJSON("output/data/sgc_psa_2026.json"),
         loadJSON("output/data/espectros_procesados_2026.json"),
+        loadArmenia1999Spectrum(),
       ]);
       state.munData = mun;
       state.micro = micro;
       state.sgc = sgc;
       state.proc = proc;
+      state.armenia1999 = armenia1999;
 
       fillSelect(
         $("ch7-dept"),
@@ -674,7 +756,7 @@
         updateMicroUI();
         updateParams();
       });
-      ["ch7-uso", "ch7-perfil", "ch7-R", "ch7-apply-R", "ch7-use-micro", "ch7-micro-zona", "ch7-show-proc", "ch7-proc-station", "ch7-show-sgc", "ch7-sgc-station"].forEach((id) => {
+      ["ch7-uso", "ch7-perfil", "ch7-R", "ch7-apply-R", "ch7-use-micro", "ch7-micro-zona", "ch7-show-proc", "ch7-proc-station", "ch7-show-armenia-1999", "ch7-show-sgc", "ch7-sgc-station"].forEach((id) => {
         const el = $(id);
         if (el) el.addEventListener("change", () => {
           updateParams();
@@ -689,7 +771,7 @@
 
       updateParams();
       renderCharts();
-      $("ch7-status").textContent = "Listo — datos NSR-10 y espectros 2026 cargados.";
+      $("ch7-status").textContent = "Listo — datos NSR-10 y espectros procesados de 2026 y Armenia 1999 cargados.";
     } catch (err) {
       console.error(err);
       $("ch7-status").textContent =
