@@ -711,6 +711,8 @@ def main() -> None:
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Terremoto 10 ago 2026 — Eje Cafetero | Informe técnico</title>
   <meta name="description" content="Informe técnico del sismo M 7.4 del 10 de agosto de 2026 (SGC2026pqqmro) — Eje Cafetero. Productos SGC, espectros y procesamiento." />
+  <link rel="icon" href="brand/nc-logotipo-r00.png" type="image/png" />
+  <link rel="apple-touch-icon" href="brand/nc-logotipo-r00.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
