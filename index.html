@@ -1237,7 +1237,7 @@
 
 
     <section id="herramienta-espectros">
-      <h2>9. Herramienta — espectros elásticos de diseño (NSR-10 A.2.6)</h2>
+      <h2>9. Herramienta — espectros de diseño NSR-10 A.2.6 y A.10.3</h2>
       <p>
         Genera el <strong>espectro elástico de aceleraciones de diseño</strong> y el
         <strong>espectro elástico de desplazamientos (m) de diseño</strong> según el
@@ -1248,7 +1248,10 @@
         desplazamientos <em>Sd</em>. Opcionalmente se reduce el espectro por el
         coeficiente de disipación de energía <em>R</em> (fuerzas de diseño del sistema
         principal) y se superponen espectros procesados del evento SGC2026pqqmro (10 de agosto de 2026)
-        o del sismo de Armenia del 25 de enero de 1999.
+        o del sismo de Armenia del 25 de enero de 1999. El selector permite elegir movimientos
+        de <strong>seguridad limitada (A.10.3.4)</strong>, usando <em>Ae</em> en lugar de
+        <em>Aa</em> y <em>Av</em>; este modo no aplica <em>R</em> y solo corresponde a
+        evaluación e intervención de edificaciones existentes cuando A.10.9 lo permite.
       </p>
       <p class="muted">
         Base de municipios: Apéndice A-4 (misma fuente que
@@ -1274,6 +1277,12 @@
           <select id="ch7-dept"></select>
           <label for="ch7-mun">Municipio</label>
           <select id="ch7-mun"></select>
+          <label for="ch7-safety-level">Nivel de amenaza para el espectro</label>
+          <select id="ch7-safety-level">
+            <option value="standard">Diseño — NSR-10 A.2.6</option>
+            <option value="limited">Seguridad limitada — NSR-10 A.10.3</option>
+          </select>
+          <p class="muted" id="ch7-safety-note"></p>
           <label for="ch7-uso">Grupo de uso (A.2.5) — coeficiente I</label>
           <select id="ch7-uso"></select>
           <label for="ch7-perfil">Tipo de perfil de suelo (tabla A.2.4-1)</label>

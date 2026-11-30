@@ -209,6 +209,53 @@
     );
   }
 
+  function isLimitedSafety() {
+    const level = $("ch7-safety-level");
+    return !!level && level.value === "limited";
+  }
+
+  function designParameters(m) {
+    if (isLimitedSafety()) {
+      if (typeof m.Ae !== "number" || !Number.isFinite(m.Ae)) {
+        throw new Error(`Falta Ae para ${m.municipio}, ${m.departamento} en los datos municipales.`);
+      }
+      return {
+        Aa: m.Ae,
+        Av: m.Ae,
+        label: "Seguridad limitada — NSR-10 A.10.3",
+        intensity: `<strong>Ae</strong> = ${m.Ae} (se usa en lugar de Aa y Av)`,
+        columnSuffix: "NSR10_A10_3",
+      };
+    }
+    return {
+      Aa: m.Aa,
+      Av: m.Av,
+      label: "NSR-10",
+      intensity: `<strong>Aa</strong> = ${m.Aa} · <strong>Av</strong> = ${m.Av}`,
+      columnSuffix: "NSR10",
+    };
+  }
+
+  function updateSafetyControls() {
+    const limited = isLimitedSafety();
+    const note = $("ch7-safety-note");
+    const applyR = $("ch7-apply-R");
+    const rInput = $("ch7-R");
+    if (note) {
+      note.textContent = limited
+        ? "A.10.3.4 usa Ae en lugar de Aa y Av. Solo para evaluación e intervención de edificaciones existentes cuando A.10.9 lo permite; no aplica a edificaciones nuevas ni se reduce por R."
+        : "Modo estándar A.2.6 con Aa y Av del Apéndice A-4. Puede aplicar R cuando corresponda.";
+    }
+    if (applyR) {
+      if (limited) applyR.checked = false;
+      applyR.disabled = limited;
+    }
+    if (rInput) rInput.disabled = limited;
+    document.querySelectorAll(".c-nsrr, .c-micror").forEach((legend) => {
+      legend.hidden = limited;
+    });
+  }
+
   function norm(s) {
     return String(s || "")
       .toLowerCase()
@@ -240,6 +287,7 @@
 
   function updateMunList() {
     const dept = $("ch7-dept").value;
+    const selectedMunicipio = $("ch7-mun").value;
     const list = state.munData.municipios
       .filter((m) => m.departamento === dept)
       .sort((a, b) => a.municipio.localeCompare(b.municipio, "es"));
@@ -247,9 +295,14 @@
       $("ch7-mun"),
       list,
       (m) => m.municipio,
-      (m) => `${m.municipio} (Aa=${m.Aa}, Av=${m.Av})`,
+      (m) => isLimitedSafety()
+        ? `${m.municipio} (Ae=${m.Ae})`
+        : `${m.municipio} (Aa=${m.Aa}, Av=${m.Av})`,
       "— Municipio —"
     );
+    if (list.some((m) => m.municipio === selectedMunicipio)) {
+      $("ch7-mun").value = selectedMunicipio;
+    }
     updateMicroUI();
     updateParams();
   }
@@ -292,13 +345,14 @@
       box.innerHTML = "<p class='muted'>Seleccione departamento y municipio.</p>";
       return;
     }
-    const { Fa, Fv, note } = faFv(perfil, m.Aa, m.Av);
+    const parameters = designParameters(m);
+    const { Fa, Fv, note } = faFv(perfil, parameters.Aa, parameters.Av);
     let html = `<ul class="compact">
-      <li><strong>Aa</strong> = ${m.Aa} · <strong>Av</strong> = ${m.Av} · Amenaza: ${m.zona_amenaza}</li>
+      <li>${parameters.intensity} · Amenaza: ${m.zona_amenaza}</li>
       <li><strong>I</strong> = ${uso.I.toFixed(2)} (Grupo ${uso.id})</li>`;
     if (Fa != null) {
-      const To = (0.1 * m.Av * Fv) / (m.Aa * Fa);
-      const Tc = (0.48 * m.Av * Fv) / (m.Aa * Fa);
+      const To = (0.1 * parameters.Av * Fv) / (parameters.Aa * Fa);
+      const Tc = (0.48 * parameters.Av * Fv) / (parameters.Aa * Fa);
       const TL = 2.4 * Fv;
       html += `<li><strong>Fa</strong> = ${Fa.toFixed(3)} · <strong>Fv</strong> = ${Fv.toFixed(3)} (perfil ${perfil})</li>
         <li><strong>T₀</strong> = ${To.toFixed(3)} s · <strong>Tc</strong> = ${Tc.toFixed(3)} s · <strong>TL</strong> = ${TL.toFixed(3)} s</li>`;
@@ -314,7 +368,7 @@
     const perfil = $("ch7-perfil").value;
     const uso = USAGE.find((u) => u.id === $("ch7-uso").value) || USAGE[0];
     const R = Math.max(1, parseFloat($("ch7-R").value) || 1);
-    const applyR = $("ch7-apply-R").checked;
+    const applyR = !isLimitedSafety() && $("ch7-apply-R").checked;
     const Tmax = 4.0;
     const dT = 0.02;
     const datasetsSa = [];
@@ -323,16 +377,17 @@
 
     if (!m) return { datasetsSa, datasetsSd, exportCols };
 
-    const { Fa, Fv, note } = faFv(perfil, m.Aa, m.Av);
+    const parameters = designParameters(m);
+    const { Fa, Fv, note } = faFv(perfil, parameters.Aa, parameters.Av);
     if (Fa == null) {
       $("ch7-params").innerHTML += `<p class="alert">${note}</p>`;
     } else {
-      const sp = spectrumNSR10(m.Aa, m.Av, Fa, Fv, uso.I, Tmax, dT);
+      const sp = spectrumNSR10(parameters.Aa, parameters.Av, Fa, Fv, uso.I, Tmax, dT);
       exportCols.T_s = sp.T.slice();
-      exportCols.Sa_NSR10_g = sp.Sa.slice();
-      exportCols.Sd_NSR10_m = saToSd(sp.T, sp.Sa);
+      exportCols[`Sa_${parameters.columnSuffix}_g`] = sp.Sa.slice();
+      exportCols[`Sd_${parameters.columnSuffix}_m`] = saToSd(sp.T, sp.Sa);
       datasetsSa.push({
-        label: "NSR-10 Sa (sin reducir)",
+        label: `${parameters.label} Sa (sin reducir)`,
         data: sp.T.map((t, i) => ({ x: t, y: sp.Sa[i] })),
         borderColor: COLORS.nsr,
         backgroundColor: COLORS.nsr,
@@ -341,8 +396,8 @@
         tension: 0,
       });
       datasetsSd.push({
-        label: "NSR-10 Sd (sin reducir)",
-        data: sp.T.map((t, i) => ({ x: t, y: exportCols.Sd_NSR10_m[i] })),
+        label: `${parameters.label} Sd (sin reducir)`,
+        data: sp.T.map((t, i) => ({ x: t, y: exportCols[`Sd_${parameters.columnSuffix}_m`][i] })),
         borderColor: COLORS.nsr,
         borderWidth: 2.2,
         pointRadius: 0,
@@ -692,6 +747,12 @@
 
   async function init() {
     try {
+      const safetySelect = $("ch7-safety-level");
+      if (safetySelect && new URLSearchParams(window.location.search).get("safety") === "limited") {
+        safetySelect.value = "limited";
+      }
+      updateSafetyControls();
+
       const [mun, micro, sgc, proc, armenia1999] = await Promise.all([
         loadJSON("output/data/municipios_nsr10.json"),
         loadJSON("output/data/microzonificacion.json"),
@@ -752,6 +813,14 @@
       }
 
       $("ch7-dept").addEventListener("change", updateMunList);
+      const safetyLevel = $("ch7-safety-level");
+      if (safetyLevel) {
+        safetyLevel.addEventListener("change", () => {
+          updateSafetyControls();
+          updateMunList();
+          renderCharts();
+        });
+      }
       $("ch7-mun").addEventListener("change", () => {
         updateMicroUI();
         updateParams();
