@@ -2,6 +2,8 @@
 
 Repositorio de acelerogramas, espectros y productos derivados del sismo **SGC2026pqqmro**, obtenidos del [Servicio Geológico Colombiano (SGC)](https://www2.sgc.gov.co/) y post-procesados para análisis de demanda sísmica en ingeniería estructural.
 
+**Versión:** `2026.11.30` (formato `YYYY.MM.DD`) · [Registro de cambios](CHANGELOG.md)
+
 La especificación de modernización, alcance y criterios de calidad está disponible en [docs/especificacion_proyecto.md](docs/especificacion_proyecto.md).
 
 ---
@@ -58,7 +60,7 @@ Tabla de productos descargados o derivados directamente de fuentes SGC / RNAC, c
 | ShakeMap — grilla | Campo de moción del suelo | [grid.xml](SGC-Data/grid.xml) |
 | ShakeMap — incertidumbre | Campo de incertidumbre | [uncertainty.xml](SGC-Data/uncertainty.xml) |
 
-**Productos derivados en este proyecto** (no oficiales SGC): señales corregidas y filtradas, espectros recalculados y factores de sitio — ver carpetas [`output/senales/`](output/senales/), [`output/espectros/`](output/espectros/) e informe HTML [`index.html`](index.html).
+**Productos derivados en este proyecto** (no oficiales SGC): señales corregidas y filtradas, espectros recalculados y factores de sitio — ver carpetas [`output/senales/`](output/senales/), [`output/espectros/`](output/espectros/) e [informe HTML](index.html). El informe incluye la herramienta de espectros NSR-10 A.2.6 y seguridad limitada A.10.3.4, que utiliza `Ae` en lugar de `Aa` y `Av` y no aplica `R`; esta opción solo corresponde a evaluación e intervención de edificaciones existentes cuando A.10.9 lo permite.
 
 ---
 
@@ -131,6 +133,8 @@ TERREMOTO-2026/
 │   ├── senales/        # Aceleración corregida/filtrada (CSV, MiniSEED)
 │   └── espectros/      # Espectros elásticos recalculados (CSV)
 ├── docs/               # Metodología y guía de amplificación
+├── VERSION             # Versión del proyecto (YYYY.MM.DD)
+├── CHANGELOG.md        # Historial de cambios por versión
 ├── procesar_sismo.py   # Pipeline de procesamiento
 ├── index.html          # Informe HTML (tabla estaciones + gráficos SGC)
 └── README.md

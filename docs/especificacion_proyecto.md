@@ -1,6 +1,7 @@
 # Especificación del proyecto: Terremoto del 10 de agosto de 2026
 
 **Estado:** propuesta técnica para revisión
+**Versión del proyecto:** 2026.11.30 (`YYYY.MM.DD`); novedades en [CHANGELOG.md](../CHANGELOG.md)
 **Alcance:** modernización documental y editorial del sitio, integración metodológica y reproducción de resultados
 **Evento analizado:** SGC2026pqqmro, M 7.4
 **Advertencia:** el contenido tiene fines técnicos y educativos. No reemplaza la NSR vigente, la microzonificación municipal aprobada ni el juicio de profesionales habilitados.
@@ -78,9 +79,17 @@ Toda afirmación sobre intensidad, daño o condición del suelo debe indicar su 
 ### RF-5. Herramienta NSR-10
 
 - Diferenciar cálculo normativo, microzonificación disponible y espectro observado.
+- Documentar el espectro elástico A.2.6 y el modo de seguridad limitada A.10.3.4.
+- En seguridad limitada, usar `Ae` en lugar de `Aa` y `Av`, desactivar `R` y
+  advertir que el modo solo aplica a evaluación e intervención de edificaciones
+  existentes cuando A.10.9 lo permite; no aplica a edificaciones nuevas.
 - No interpolar ni extrapolar datos geotécnicos fuera de su rango documentado.
 - Mostrar unidades y advertencias junto al gráfico, no solamente al pie de página.
 - Declarar explícitamente que el perfil F requiere estudio geotécnico.
+
+La verificación funcional debe comprobar que el modo estándar conserva `Aa`/`Av`
+y la opción de reducción por `R`, mientras que el modo A.10.3.4 presenta `Ae` y
+no ofrece reducción.
 
 ### RF-6. Cálculo reproducible
 
